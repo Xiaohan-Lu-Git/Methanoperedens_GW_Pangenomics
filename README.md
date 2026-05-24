@@ -68,3 +68,243 @@ for db in /root/1_AOM_GW/Pangenomics/all_genomes_dbs/*.db; do
         --num-threads 12
 done
 ```
+## 2.5 CheckM2筛选High-quality genomes
+
+为了避免低完整度或高污染MAG影响pangenome分析，需要统一使用CheckM2重新评估所有genomes质量，并仅保留high-quality genomes用于后续Anvio pangenomic分析。
+
+安装CheckM2：
+
+```bash
+mamba create -n checkm2 -c bioconda -c conda-forge checkm2 -y
+
+conda activate checkm2
+```
+
+下载CheckM2数据库：
+
+```bash
+mkdir -p /root/databases/checkm2
+
+checkm2 database \
+  --download \
+  --path /root/databases/checkm2
+```
+
+运行CheckM2：
+
+```bash
+mkdir -p /root/1_AOM_GW/genomes/checkm2_results_for_all_genomes
+
+checkm2 predict \
+  --input /root/1_AOM_GW/genomes/all_genomes/ \
+  --output-directory /root/1_AOM_GW/genomes/checkm2_results_for_all_genomes \
+  --database_path /root/databases/checkm2/CheckM2_database/uniref100.KO.1.dmnd \
+  --threads 12 \
+  --extension fna
+```
+
+筛选标准：
+
+```text
+Completeness >= 90
+Contamination <= 10
+```
+
+建立目录：
+
+```bash
+mkdir -p /root/1_AOM_GW/Pangenomics/checkm2_HQ_genomes_for_anvio
+```
+提取High-quality genomes：
+
+```bash
+awk -F '\t' '
+NR==1 || ($2 >= 90 && $3 <= 10)
+' /root/1_AOM_GW/genomes/checkm2_results_for_all_genomes/quality_report.tsv \
+> /root/1_AOM_GW/Pangenomics/checkm2_HQ_genomes_for_anvio/checkm2_HQ_genomes_for_anvio.tsv
+```
+
+检查筛选结果：
+
+```bash
+column -t /root/1_AOM_GW/Pangenomics/checkm2_HQ_genomes_for_anvio/checkm2_HQ_genomes_for_anvio.tsv | less -S
+```
+
+统计HQ genomes数量：
+
+```bash
+tail -n +2 /root/1_AOM_GW/Pangenomics/checkm2_HQ_genomes_for_anvio/checkm2_HQ_genomes_for_anvio.tsv | wc -l
+```
+
+提取对应的Anvio contigs database：
+
+```bash
+tail -n +2 /root/1_AOM_GW/Pangenomics/checkm2_HQ_genomes_for_anvio/checkm2_HQ_genomes_for_anvio.tsv | \
+cut -f1 | while read genome
+do
+    cp /root/1_AOM_GW/Pangenomics/all_genomes_dbs/${genome}.db \
+       /root/1_AOM_GW/Pangenomics/checkm2_HQ_genomes_for_anvio/
+done
+```
+检查提取结果：
+
+```bash
+ls /root/1_AOM_GW/Pangenomics/checkm2_HQ_genomes_for_anvio/*.db | wc -l
+```
+
+---
+
+## 2.6 根据系统发育树定义lineage groups
+
+根据GTDB-Tk + IQ-TREE系统发育树结果，对Methanoperedens genomes进行lineage-level分组。
+
+建立metadata：
+
+```bash
+nano /root/1_AOM_GW/Pangenomics/phylo_lineage_group.tsv
+```
+复制
+```bash
+GCA_014237145   Outgroup
+GCA_002926195   Outgroup
+GCF_004363215   Outgroup
+GCF_000765475   Outgroup
+GCA_013572355   Outgroup
+GCA_003194445   Outgroup
+GCA_026552815   G1
+GCA_002839545   G1
+GCA_014859785   G1
+GCA_047920835   G1
+GCA_033549205   G1
+GCA_036567605   G2
+GCA_902386205   G2
+GCA_012026835   G2
+GCA_033854095   G2
+GCA_021409295   G2
+GCA_021409285   G2
+GCA_902386085   G2
+GCA_027460535   G2
+GCA_027460495   G2
+GCA_026552855   G3
+GCF_900196725   G3
+GCA_902386135   G3
+GCA_020724545   G3
+GCA_002496325   G3
+GCF_000685155   G3
+GCA_030069165   G3
+GCA_026552885   G4
+GCA_035288085   G4
+GCA_027460465   G4
+GCA_902386115   Ungrouped
+GCA_963793805   G5
+GCA_043729865   G5
+C19_concoct.bin.1       G5
+GCA_965642175   G5
+GCA_018900975   G5
+GCA_028717345   G6
+GCA_030650845   G6
+E14_concoct.bin.71      G6
+C21_metabat.bin.14_sub  G6
+GCA_043810475   G6
+GCA_028679855   G6
+GCA_041488735   G6
+GCA_041479675   G6
+GCA_964431955   G7
+C21_metabat.bin.5       G7
+GCA_964465515   G7
+GCA_027371625   G7
+GCA_027460525   G7
+GCA_040223915   G7
+GCA_027460425   G7
+GCA_028715885   Ungrouped
+GCA_023249275   G8
+GCA_049299995   G8
+E6_concoct.bin.74_sub   G8
+C21_concoct.bin.43_sub  G8
+GCA_023249105   Ungrouped
+GCA_902386255   G9
+GCA_027460615   G9
+GCA_049690315   G9
+GCA_041491305   G9
+GCA_041476085   G9
+GCA_049303315   G9
+GCA_027460605   G9
+GCA_041489935   G9
+GCA_041494705   G9
+GCA_041480985   G9
+GCA_026552975   G10
+GCA_041648475   G10
+GCA_027460585   G10
+GCA_026552955   G10
+GCA_003104905   G10
+GCA_905339155   G10
+GCA_030834615   G10
+```
+## 2.7 整合Lineage与CheckM2结果
+
+生成最终summary：
+
+```bash
+awk -F '\t' '
+NR==FNR {
+
+    if (FNR == 1) next
+
+    completeness[$1] = $2
+    contamination[$1] = $3
+
+    if ($2 >= 90 && $3 <= 10)
+        hq[$1] = "YES"
+    else
+        hq[$1] = "NO"
+
+    next
+}
+
+FNR == 1 { next }
+
+{
+    genome = $1
+    lineage = $2
+
+    if (!(genome in completeness))
+        next
+
+    if (lineage == "G1") order=1
+    else if (lineage == "G2") order=2
+    else if (lineage == "G3") order=3
+    else if (lineage == "G4") order=4
+    else if (lineage == "G5") order=5
+    else if (lineage == "G6") order=6
+    else if (lineage == "G7") order=7
+    else if (lineage == "G8") order=8
+    else if (lineage == "G9") order=9
+    else if (lineage == "G10") order=10
+    else if (lineage == "Ungrouped") order=11
+    else if (lineage == "Outgroup") order=12
+    else order=99
+
+    print order "\t" genome "\t" lineage "\t" \
+          hq[genome] "\t" \
+          completeness[genome] "\t" \
+          contamination[genome]
+
+}' \
+/root/1_AOM_GW/genomes/checkm2_results_for_all_genomes/quality_report.tsv \
+/root/1_AOM_GW/Pangenomics/phylo_lineage_group.tsv \
+| sort -k1,1n \
+| awk 'BEGIN{
+    OFS="\t";
+    print "genome","lineage","HQ","Completeness","Contamination"
+}
+{
+    print $2,$3,$4,$5,$6
+}' \
+> /root/1_AOM_GW/Pangenomics/final_genome_lineage_HQ_summary.tsv
+```
+
+检查summary：
+
+```bash
+column -t /root/1_AOM_GW/Pangenomics/final_genome_lineage_HQ_summary.tsv | less -S
+```
