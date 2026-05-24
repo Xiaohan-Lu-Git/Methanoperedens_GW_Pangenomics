@@ -308,3 +308,92 @@ FNR == 1 { next }
 ```bash
 column -t /root/1_AOM_GW/Pangenomics/final_genome_lineage_HQ_summary.tsv | less -S
 ```
+根据final_genome_lineage_HQ_summary中的结果，去掉非HQ，outgroup以及ungrouped的genome，获得所有参与pangenomic分析的genome的phylogenetic placement
+```bash
+nano /root/1_AOM_GW/Pangenomics/prune.txt
+```
+复制
+```bash
+PRUNE
+SEPARATOR TAB
+DATA
+GCA_002839545
+GCA_014859785
+GCA_026552815
+GCA_033549205
+GCA_012026835
+GCA_021409285
+GCA_027460495
+GCA_027460535
+GCA_036567605
+GCA_902386205
+GCA_002496325
+GCA_020724545
+GCA_026552855
+GCA_030069165
+GCA_902386135
+GCF_000685155
+GCF_900196725
+GCA_026552885
+GCA_027460465
+GCA_035288085
+C19_concoct.bin.1
+GCA_043729865
+GCA_965642175
+E14_concoct.bin.71
+GCA_028717345
+GCA_030650845
+GCA_027460425
+GCA_027460525
+GCA_964431955
+GCA_964465515
+E6_concoct.bin.74_sub
+GCA_023249275
+GCA_041476085
+GCA_041480985
+GCA_041489935
+GCA_041491305
+GCA_041494705
+GCA_049303315
+GCA_049690315
+GCA_001317315
+GCA_002634415
+GCA_003104905
+GCA_008933945
+GCA_012026795
+GCA_019912155
+GCA_026552875
+GCA_026552925
+GCA_026552955
+GCA_026552975
+GCA_030834615
+GCA_041648475
+GCA_049301415
+GCA_049301735
+GCA_902384525
+GCA_905339155
+GCA_963753595
+GCF_002487355
+```
+prune.txt同时也确定了所有参与pangenomic分析的.db
+```bash
+mkdir -p /root/1_AOM_GW/Pangenomics/final_pangenome_dbs
+awk '
+BEGIN {data=0}
+$1=="DATA" {data=1; next}
+data==1 && NF>0 {print $1}
+' /root/1_AOM_GW/Pangenomics/prune.txt | while read genome
+do
+    cp /root/1_AOM_GW/Pangenomics/all_genomes_dbs/${genome}.db \
+       /root/1_AOM_GW/Pangenomics/final_pangenome_dbs/
+done
+```
+整理最终需要进行anvio pangenome分析的.db
+```bash
+cd /root/1_AOM_GW/Pangenomics
+echo -e "name\tcontigs_db_path" > final_genomes_for_anvio.txt
+for db in /root/1_AOM_GW/Pangenomics/final_pangenome_dbs/*.db; do
+    name=$(basename "$db" .db)
+    echo -e "${name}\t${db}" >> final_genomes_for_anvio.txt
+done
+```
