@@ -476,6 +476,19 @@ for f in *_annotations.tsv; do
     'BEGIN{FS=OFS="\t"} NR>1 {print g,$0}' \
     "$f" >> merged_annotations.tsv
 done
+因为之前anvio自动会把genome name调整为合法的格式 （如C19_concoct.bin.1 -> C19_concoct_bin_1)，所以这里需要把 mergerd_annotation.tsv 中的genome也对齐 （如C19_concoct.bin.1 -> C19_concoct_bin_1）
+```bash
+cd /root/1_AOM_GW/Pangenomics/all_annotations
+awk 'BEGIN{FS=OFS="\t"}
+NR==1{
+    print
+    next
+}
+{
+    gsub(/\./,"_",$1)
+    print
+}
+' merged_annotations.tsv > temp.tsv && mv temp.tsv merged_annotations.tsv
 ```
 合并gene_cluster_genome_gene_id表（gc_genome_gene.tsv）和 genome annotation 表（merged_annotations.tsv）
 ```bash
