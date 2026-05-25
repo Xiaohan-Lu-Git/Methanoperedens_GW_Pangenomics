@@ -513,3 +513,38 @@ FNR==1{
 /root/1_AOM_GW/Pangenomics/gc_genome_gene.tsv \
 > /root/1_AOM_GW/Pangenomics/gene_cluster_annotation_analysis/gene_cluster_gene_annotations.tsv
 ```
+
+## 3 Post-anvio analysis
+提取anvio分析中用到的genome及其系统发育分组
+```bash
+awk 'BEGIN{FS=OFS="\t"}
+NR==1{
+    print "genome","lineage"
+    next
+}
+$3=="YES" && $2!="Ungrouped" && $2!="Outgroup"{
+    print $1,$2
+}
+' /root/1_AOM_GW/Pangenomics/final_genome_lineage_HQ_summary.tsv \
+> /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/genome_lineage.tsv
+```
+统计每个分组中的genome数量
+```bash
+awk 'BEGIN{FS=OFS="\t"}
+NR>1{
+    count[$2]++
+}
+END{
+    print "lineage","n_genomes"
+
+    for(i=1; i<=10; i++){
+        lineage="G"i
+
+        if(lineage in count){
+            print lineage,count[lineage]
+        }
+    }
+}
+' /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/genome_lineage.tsv \
+> /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/lineage_genome_counts.tsv
+```
