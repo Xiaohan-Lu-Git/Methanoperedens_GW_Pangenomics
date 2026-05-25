@@ -213,8 +213,7 @@ GCA_964431955   G7
 C21_metabat.bin.5       G7
 GCA_964465515   G7
 GCA_027371625   G7
-GCA_027460525   G7
-GCA_040223915   G7
+GCA_027460525   G7nano
 GCA_027460425   G7
 GCA_028715885   Ungrouped
 GCA_023249275   G8
@@ -222,7 +221,7 @@ GCA_049299995   G8
 E6_concoct.bin.74_sub   G8
 C21_concoct.bin.43_sub  G8
 GCA_023249105   Ungrouped
-GCA_902386255   G9
+GCA_902386255   Ungrouped
 GCA_027460615   G9
 GCA_049690315   G9
 GCA_041491305   G9
@@ -241,26 +240,19 @@ GCA_905339155   G10
 GCA_030834615   G10
 ```
 ## 2.7 整合Lineage与CheckM2结果
-
 生成最终summary：
-
 ```bash
 awk -F '\t' '
 NR==FNR {
-
     if (FNR == 1) next
-
     completeness[$1] = $2
     contamination[$1] = $3
-
     if ($2 >= 90 && $3 <= 10)
         hq[$1] = "YES"
     else
         hq[$1] = "NO"
-
     next
 }
-
 FNR == 1 { next }
 {
     genome = $1
