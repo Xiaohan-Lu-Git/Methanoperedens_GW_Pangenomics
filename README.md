@@ -388,6 +388,7 @@ do
        /root/1_AOM_GW/Pangenomics/final_pangenome_dbs/
 done
 ```
+<img width="1261" height="1395" alt="image" src="https://github.com/user-attachments/assets/656e5428-53af-45c1-b602-7c4440184908" />
 整理最终需要进行anvio pangenome分析的.db
 ```bash
 cd /root/1_AOM_GW/Pangenomics
@@ -397,3 +398,33 @@ for db in /root/1_AOM_GW/Pangenomics/final_pangenome_dbs/*.db; do
     echo -e "${name}\t${db}" >> final_genomes_for_anvio.txt
 done
 ```
+建立genomes storage database
+```bash
+anvi-gen-genomes-storage \
+    -e final_genomes_for_anvio.txt \
+    -o methanoperedens_anvio_pangenomics-GENOMES.db
+```
+Anvio要求输出文件必须以：
+
+```text
+-GENOMES.db
+```
+结尾
+安装Anvio pangenome所需依赖：
+```bash
+conda activate anvio
+mamba install -y -c bioconda -c conda-forge \
+    mcl \
+    muscle
+```
+正式运行Anvio Pangenome：
+```bash
+anvi-pan-genome \
+    -g methanoperedens_anvio_pangenomics-GENOMES.db \
+    --project-name Methanoperedens_anvio_pangenomics \
+    --output-dir anvio_final_output \
+    --num-threads 12 \
+    --mcl-inflation 2 \
+    > pangenome.log 2>&1 &
+```
+查看生成的pangenomic图
