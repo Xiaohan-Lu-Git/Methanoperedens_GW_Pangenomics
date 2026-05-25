@@ -383,6 +383,7 @@ done
 ```
 <img width="1261" height="1395" alt="image" src="https://github.com/user-attachments/assets/656e5428-53af-45c1-b602-7c4440184908" />
 整理最终需要进行anvio pangenome分析的.db
+
 ```bash
 cd /root/1_AOM_GW/Pangenomics
 echo -e "name\tcontigs_db_path" > final_genomes_for_anvio.txt
@@ -391,6 +392,7 @@ for db in /root/1_AOM_GW/Pangenomics/final_genomes_for_anvio_dbs/*.db; do
     echo -e "${name}\t${db}" >> final_genomes_for_anvio.txt
 done
 ```
+
 建立genomes storage database, Anvio要求输出文件必须以：
 ```text
 -GENOMES.db
@@ -437,12 +439,14 @@ NR>1 && $3=="YES" && $2!="Ungrouped" && $2!="Outgroup" \
 {print $1,$2}' \
 /root/1_AOM_GW/Pangenomics/final_genome_lineage_HQ_summary.tsv \
 > /root/1_AOM_GW/Pangenomics/anvio_final_output/lineage_collection.txt
-```bash
+```
 从之前的PAN.db中提取 gene_cluster_id（gene 属于哪个同源基因簇）, genome_name（gene 来自哪个 genome）和 gene_caller_id （gene 在该 genome 的 contigs.db 中的唯一 gene 编号）
+```bash
 sqlite3 -header -separator $'\t' \
 anvio_final_output/methanoperedens_anvio_pangenomics-PAN.db \
 "SELECT gene_cluster_id, genome_name, gene_caller_id FROM gene_clusters;" \
 > gc_genome_gene.tsv
+```
 批量导出所有 genome 的 annotation
 ```bash
 cd /root/1_AOM_GW/Pangenomics
@@ -473,8 +477,6 @@ for f in *_annotations.tsv; do
     "$f" >> merged_annotations.tsv
 done
 ```
-
-
 合并gene_cluster_genome_gene_id表（gc_genome_gene.tsv）和 genome annotation 表（merged_annotations.tsv）
 ```bash
 mkdir -p /root/1_AOM_GW/Pangenomics/gc_annotation_analysis
