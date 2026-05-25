@@ -262,14 +262,11 @@ NR==FNR {
 }
 
 FNR == 1 { next }
-
 {
     genome = $1
     lineage = $2
-
     if (!(genome in completeness))
         next
-
     if (lineage == "G1") order=1
     else if (lineage == "G2") order=2
     else if (lineage == "G3") order=3
@@ -283,12 +280,10 @@ FNR == 1 { next }
     else if (lineage == "Ungrouped") order=11
     else if (lineage == "Outgroup") order=12
     else order=99
-
     print order "\t" genome "\t" lineage "\t" \
           hq[genome] "\t" \
           completeness[genome] "\t" \
           contamination[genome]
-
 }' \
 /root/1_AOM_GW/genomes/checkm2_results_for_all_genomes/quality_report.tsv \
 /root/1_AOM_GW/Pangenomics/phylo_lineage_group.tsv \
@@ -302,9 +297,7 @@ FNR == 1 { next }
 }' \
 > /root/1_AOM_GW/Pangenomics/final_genome_lineage_HQ_summary.tsv
 ```
-
 检查summary：
-
 ```bash
 column -t /root/1_AOM_GW/Pangenomics/final_genome_lineage_HQ_summary.tsv | less -S
 ```
@@ -377,7 +370,7 @@ GCF_002487355
 ```
 prune.txt同时也确定了所有参与pangenomic分析的.db
 ```bash
-mkdir -p /root/1_AOM_GW/Pangenomics/final_pangenome_dbs
+mkdir -p /root/1_AOM_GW/Pangenomics/final_genomes_for_anvio_dbs
 awk '
 BEGIN {data=0}
 $1=="DATA" {data=1; next}
@@ -385,7 +378,7 @@ data==1 && NF>0 {print $1}
 ' /root/1_AOM_GW/Pangenomics/prune.txt | while read genome
 do
     cp /root/1_AOM_GW/Pangenomics/all_genomes_dbs/${genome}.db \
-       /root/1_AOM_GW/Pangenomics/final_pangenome_dbs/
+       /root/1_AOM_GW/Pangenomics/final_genomes_for_anvio_dbs/
 done
 ```
 <img width="1261" height="1395" alt="image" src="https://github.com/user-attachments/assets/656e5428-53af-45c1-b602-7c4440184908" />
@@ -393,19 +386,22 @@ done
 ```bash
 cd /root/1_AOM_GW/Pangenomics
 echo -e "name\tcontigs_db_path" > final_genomes_for_anvio.txt
-for db in /root/1_AOM_GW/Pangenomics/final_pangenome_dbs/*.db; do
+for db in /root/1_AOM_GW/Pangenomics/final_genomes_for_anvio_dbs/*.db; do
     name=$(basename "$db" .db)
     echo -e "${name}\t${db}" >> final_genomes_for_anvio.txt
 done
 ```
-建立genomes storage database
+建立genomes storage database, Anvio要求输出文件必须以：
+```text
+-GENOMES.db
+```
+结尾
 ```bash
 anvi-gen-genomes-storage \
     -e final_genomes_for_anvio.txt \
     -o methanoperedens_anvio_pangenomics-GENOMES.db
 ```
 Anvio要求输出文件必须以：
-
 ```text
 -GENOMES.db
 ```
@@ -421,10 +417,60 @@ mamba install -y -c bioconda -c conda-forge \
 ```bash
 anvi-pan-genome \
     -g methanoperedens_anvio_pangenomics-GENOMES.db \
-    --project-name Methanoperedens_anvio_pangenomics \
+    --project-name methanoperedens_anvio_pangenomics \
     --output-dir anvio_final_output \
     --num-threads 12 \
     --mcl-inflation 2 \
     > pangenome.log 2>&1 &
 ```
 查看生成的pangenomic图
+```bash
+anvi-display-pan \
+    -g /root/1_AOM_GW/Pangenomics/methanoperedens_anvio_pangenomics-GENOMES.db \
+    -p /root/1_AOM_GW/Pangenomics/anvio_final_output/methanoperedens_pan_anvio_genomics-PAN.db
+```
+进一步分析pangeomics数据之前 需要给anvio指定collection，也就是lineage和group的对应关系
+首先从之前的tsv文件中提取处anvio能读取的数据格式，储存在另外的txt中
+```bash
+awk 'BEGIN{FS=OFS="\t"} \
+NR>1 && $3=="YES" && $2!="Ungrouped" && $2!="Outgroup" \
+{print $1,$2}' \
+/root/1_AOM_GW/Pangenomics/final_genome_lineage_HQ_summary.tsv \
+> /root/1_AOM_GW/Pangenomics/anvio_final_output/lineage_collection.txt
+```bash
+从之前的PAN.db中提取 gene_cluster_id（gene 属于哪个同源基因簇）, genome_name（gene 来自哪个 genome）和 gene_caller_id （gene 在该 genome 的 contigs.db 中的唯一 gene 编号）
+sqlite3 -header -separator $'\t' \
+anvio_final_output/methanoperedens_anvio_pangenomics-PAN.db \
+"SELECT gene_cluster_id, genome_name, gene_caller_id FROM gene_clusters;" \
+> gc_genome_gene.tsv
+
+批量导出所有 genome 的 annotation
+```bash
+cd /root/1_AOM_GW/Pangenomics
+mkdir -p all_annotations
+for db in final_genomes_for_anvio_dbs/*.db; do
+    genome=$(basename "$db" .db)
+    echo "Processing $genome"
+    sqlite3 -header -separator $'\t' "$db" \
+    "SELECT gene_callers_id, source, accession, function FROM gene_functions;" \
+    > all_annotations/${genome}_annotations.tsv
+done
+```
+合并所有的annotation到一个总表，先创立表头
+```bash
+echo -e "genome\tgene_callers_id\tsource\taccession\tfunction" \
+> merged_annotations.tsv
+```
+再把所有的单独的genome annotation合并
+```bash
+for f in *_annotations.tsv; do
+    if [ "$f" = "merged_annotations.tsv" ]; then
+        continue
+    fi
+    genome=$(basename "$f" _annotations.tsv)
+    echo "Merging $genome"
+    awk -v g="$genome" \
+    'BEGIN{FS=OFS="\t"} NR>1 {print g,$0}' \
+    "$f" >> merged_annotations.tsv
+done
+```
