@@ -381,9 +381,9 @@ do
        /root/1_AOM_GW/Pangenomics/final_genomes_for_anvio_dbs/
 done
 ```
-<img width="1261" height="1395" alt="image" src="https://github.com/user-attachments/assets/656e5428-53af-45c1-b602-7c4440184908" />
-整理最终需要进行anvio pangenome分析的.db
+<img width="1155" height="1151" alt="image" src="https://github.com/user-attachments/assets/c24c3b9e-10b1-43e6-aed8-731f71e1829f" />
 
+整理最终需要进行anvio pangenome分析的.db
 ```bash
 cd /root/1_AOM_GW/Pangenomics
 echo -e "name\tcontigs_db_path" > final_genomes_for_anvio.txt
@@ -393,21 +393,20 @@ for db in /root/1_AOM_GW/Pangenomics/final_genomes_for_anvio_dbs/*.db; do
 done
 ```
 
-建立genomes storage database, Anvio要求输出文件必须以：
+建立genomes storage database, Anvio要求输出文件必须以下列格式结尾：
 ```text
 -GENOMES.db
 ```
-结尾
+生成genomes.db的数据库
 ```bash
 anvi-gen-genomes-storage \
     -e final_genomes_for_anvio.txt \
     -o methanoperedens_anvio_pangenomics-GENOMES.db
 ```
-Anvio要求输出文件必须以：
+Anvio要求输出文件必须以下列格式结尾：
 ```text
 -GENOMES.db
 ```
-结尾
 安装Anvio pangenome所需依赖：
 ```bash
 conda activate anvio
