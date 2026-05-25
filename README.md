@@ -422,6 +422,8 @@ anvi-display-pan \
     -g /root/1_AOM_GW/Pangenomics/methanoperedens_anvio_pangenomics-GENOMES.db \
     -p /root/1_AOM_GW/Pangenomics/anvio_final_output/methanoperedens_pan_anvio_genomics-PAN.db
 ```
+## 3 Post-anvio analysis
+### 3.1 gene_cluster + gene_annotation
 进一步分析pangeomics数据之前 需要给anvio指定collection，也就是lineage和group的对应关系
 首先从之前的tsv文件中提取处anvio能读取的数据格式，储存在另外的txt中
 ```bash
@@ -513,9 +515,8 @@ FNR==1{
 /root/1_AOM_GW/Pangenomics/gc_genome_gene.tsv \
 > /root/1_AOM_GW/Pangenomics/gene_cluster_annotation_analysis/gene_cluster_gene_annotations.tsv
 ```
-
-## 3 Post-anvio analysis
-提取anvio分析中用到的genome及其系统发育分组
+### 3.2 gene_cluster + lineage frequency
+#### 3.2.1 提取anvio分析中用到的genome及其系统发育分组（G1-G10）
 ```bash
 awk 'BEGIN{FS=OFS="\t"}
 NR==1{
@@ -547,4 +548,73 @@ END{
 }
 ' /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/genome_lineage.tsv \
 > /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/lineage_genome_counts.tsv
+```
+#### 3.2.2 确定gene cluster对应的gene所在的genome所属的lineage，并删掉同一个gene cluster中同一个genome的gene copies
+```bash
+(
+echo -e "gene_cluster_id\tgenome\tlineage"
+awk 'BEGIN{FS=OFS="\t"}
+NR==FNR{
+    if(FNR==1) next
+    lineage[$1]=$2
+    next
+}
+FNR==1{
+    next
+}
+{
+    gc=$1
+    genome=$2
+    if(genome in lineage){
+        print gc,genome,lineage[genome]
+    }
+}
+' \
+/root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/genome_lineage.tsv \
+/root/1_AOM_GW/Pangenomics/gene_cluster_annotation_analysis/gene_cluster_gene_annotations.tsv \
+| sort -u
+) > /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/gene_cluster_genome_lineage.tsv
+```
+#### 3.2.3 对于每一个 gene cluster，统计它在每个 lineage 中出现于多少个 genome 里
+```bash
+(
+echo -e "gene_cluster_id\tlineage\tnumber_of_genomes_with_gene_cluster"
+awk 'BEGIN{FS=OFS="\t"}
+NR==1{
+    next
+}
+{
+    key=$1"\t"$3
+    count[key]++
+}
+END{
+    for(k in count){
+        print k,count[k]
+    }
+}
+' /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/gene_cluster_genome_lineage.tsv \
+| sort -V
+) > /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/gene_cluster_lineage_counts.tsv
+```
+#### 3.2.4 计算每个 gene cluster 在每个 lineage 中的 frequency
+```bash
+awk 'BEGIN{FS=OFS="\t"}
+NR==FNR{
+    if(FNR==1) next
+    total[$1]=$2
+    next
+}
+FNR==1{
+    print "gene_cluster_id","lineage","number_of_genomes_with_gene_cluster","number_of_genomes_in_lineage","frequency"
+    next
+}
+{
+    lineage=$2
+    freq=$3/total[lineage]
+    print $1,$2,$3,total[lineage],freq
+}
+' \
+/root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/lineage_genome_counts.tsv \
+/root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/gene_cluster_lineage_counts.tsv \
+> /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/gene_cluster_lineage_frequency.tsv
 ```
