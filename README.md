@@ -476,7 +476,7 @@ done
 
 
 合并gene_cluster_genome_gene_id表（gc_genome_gene.tsv）和 genome annotation 表（merged_annotations.tsv）
-
+```bash
 mkdir -p /root/1_AOM_GW/Pangenomics/gc_annotation_analysis
 cd /root/1_AOM_GW/Pangenomics/gc_annotation_analysis
 cp /root/1_AOM_GW/Pangenomics/gc_genome_gene.tsv .
@@ -505,4 +505,4 @@ FNR==1{
 /root/1_AOM_GW/Pangenomics/all_annotations/merged_annotations.tsv \
 /root/1_AOM_GW/Pangenomics/gc_genome_gene.tsv \
 > /root/1_AOM_GW/Pangenomics/gc_annotation_analysis/gene_cluster_gene_annotations.tsv
-
+```
