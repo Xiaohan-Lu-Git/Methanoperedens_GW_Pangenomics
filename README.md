@@ -443,7 +443,6 @@ sqlite3 -header -separator $'\t' \
 anvio_final_output/methanoperedens_anvio_pangenomics-PAN.db \
 "SELECT gene_cluster_id, genome_name, gene_caller_id FROM gene_clusters;" \
 > gc_genome_gene.tsv
-
 批量导出所有 genome 的 annotation
 ```bash
 cd /root/1_AOM_GW/Pangenomics
@@ -474,3 +473,36 @@ for f in *_annotations.tsv; do
     "$f" >> merged_annotations.tsv
 done
 ```
+
+
+合并gene_cluster_genome_gene_id表（gc_genome_gene.tsv）和 genome annotation 表（merged_annotations.tsv）
+
+mkdir -p /root/1_AOM_GW/Pangenomics/gc_annotation_analysis
+cd /root/1_AOM_GW/Pangenomics/gc_annotation_analysis
+cp /root/1_AOM_GW/Pangenomics/gc_genome_gene.tsv .
+cp /root/1_AOM_GW/Pangenomics/all_annotations/merged_annotations.tsv .
+awk 'BEGIN{FS=OFS="\t"}
+NR==FNR{
+    if(FNR==1) next
+    # key = genome + gene_id
+    key=$1"\t"$2
+    ann[key]=ann[key]";"$3"|"$4"|"$5
+    next
+}
+FNR==1{
+    print "gene_cluster_id","genome","gene_caller_id","annotations"
+    next
+}
+{
+    key=$2"\t"$3
+    if(key in ann){
+        print $1,$2,$3,substr(ann[key],2)
+    } else {
+        print $1,$2,$3,"no_annotation"
+    }
+}
+' \
+/root/1_AOM_GW/Pangenomics/all_annotations/merged_annotations.tsv \
+/root/1_AOM_GW/Pangenomics/gc_genome_gene.tsv \
+> /root/1_AOM_GW/Pangenomics/gc_annotation_analysis/gene_cluster_gene_annotations.tsv
+
