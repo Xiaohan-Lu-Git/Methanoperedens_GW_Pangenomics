@@ -618,3 +618,217 @@ FNR==1{
 /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/gene_cluster_lineage_counts.tsv \
 > /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis/gene_cluster_lineage_frequency.tsv
 ```
+把每个lineage中的frequency合并到一起 这样每个gene_cluster都可以看到在每个不同的lineage中的频率
+```bash
+cd /root/1_AOM_GW/Pangenomics/lineage_frequency_analysis
+awk 'BEGIN{
+    FS=OFS="\t"
+    lineages[1]="G1"
+    lineages[2]="G2"
+    lineages[3]="G3"
+    lineages[4]="G4"
+    lineages[5]="G5"
+    lineages[6]="G6"
+    lineages[7]="G7"
+    lineages[8]="G8"
+    lineages[9]="G9"
+    lineages[10]="G10"
+}
+
+NR==1{
+    next
+}
+{
+    gc=$1
+    lineage=$2
+    frequency=$5
+
+    # 保存每个 gene cluster 在每个 lineage 中的 frequency
+    freq[gc,lineage]=frequency
+
+    # 保存 gene cluster 出现顺序
+    if(!seen_gc[gc]++){
+        gc_order[++gc_n]=gc
+    }
+}
+END{
+    # 输出 header
+    printf "gene_cluster_id"
+    for(i=1;i<=10;i++){
+        printf OFS lineages[i]
+    }
+    printf "\n"
+    for(i=1;i<=gc_n;i++){
+        gc=gc_order[i]
+        printf gc
+        for(j=1;j<=10;j++){
+            lineage=lineages[j]
+            key=gc SUBSEP lineage
+            if(key in freq){
+                printf OFS freq[key]
+            }
+            else{
+                printf OFS 0
+            }
+        }
+        printf "\n"
+    }
+}
+' gene_cluster_lineage_frequency.tsv \
+> gene_cluster_lineage_matrix.tsv
+```
+### 3.2.5
+gene_cluster_gene_annotation.tsv包含了每一个pangenomic分析中的gene cluster来自哪个genome，并且对这个gene cluster进行了注释，但是对于相同的gene cluster，因为来自不同的genome所以可能会有部分区别，为了正确比对，我们需要统计每个annotation source给出的annotation，以便之后在lineage-level进行comparative genomic分析的时候，可以判断不同的gene cluster的具体功能
+为此，我们将合并两个tsv，第一个（gene_cluster_annotation_summary.tsv)总结gene cluster所有的不同annotation source的不同anntation（包括不同源的，以及同源的不同annotation），第二个（head gene_cluster_best_annotation_by_source.tsv）总结不同源的最probable的annotation
+```bash
+cd /root/1_AOM_GW/Pangenomics/gene_cluster_annotation_analysis
+awk 'BEGIN{
+    FS=OFS="\t"
+    sources[1]="KOfam"
+    sources[2]="COG24_FUNCTION"
+    sources[3]="Pfam"
+    sources[4]="KEGG_BRITE"
+}
+NR==1{
+    next
+}
+{
+    gc=$1
+    annotation_string=$4
+    total_gene[gc]++
+    if(!(gc in seen_gc)){
+        seen_gc[gc]=1
+        gc_list[++gc_n]=gc
+    }
+    n=split(annotation_string, anno_array, ";")
+    for(i=1;i<=n;i++){
+        item=anno_array[i]
+        gsub(/^ +| +$/,"",item)
+        if(item==""){
+            continue
+        }
+        split(item, fields, "|")
+        source=fields[1]
+        accession=fields[2]
+        function_text=fields[3]
+        # 如果 function 里本身还有 |，全部拼回去
+        if(length(fields) > 3){
+            for(k=4;k<=length(fields);k++){
+                function_text=function_text "|" fields[k]
+            }
+        }
+        if(source=="KOfam" || source=="COG24_FUNCTION" || source=="Pfam" || source=="KEGG_BRITE"){
+            clean_item=source "|" accession "|" function_text
+            key=gc SUBSEP source SUBSEP clean_item
+            count[key]++
+            if(!(key in seen_item)){
+                seen_item[key]=1
+                item_list[gc,source]=item_list[gc,source] SUBSEP clean_item
+            }
+            id_key=clean_item SUBSEP "id"
+            func_key=clean_item SUBSEP "function"
+            parsed[id_key]=accession
+            parsed[func_key]=function_text
+        }
+    }
+}
+END{
+    print "gene_cluster_id", \
+          "best_KOfam_id","best_KOfam_function","best_KOfam_count","best_KOfam_frequency", \
+          "best_COG24_id","best_COG24_function","best_COG24_count","best_COG24_frequency", \
+          "best_Pfam_id","best_Pfam_function","best_Pfam_count","best_Pfam_frequency", \
+          "best_KEGG_BRITE_id","best_KEGG_BRITE_function","best_KEGG_BRITE_count","best_KEGG_BRITE_frequency", \
+          "total_genes_in_gene_cluster" \
+          > "gene_cluster_best_annotation_by_source.tsv"
+    print "gene_cluster_id","source","annotation_id","annotation_function","annotation_count","total_genes_in_gene_cluster","annotation_frequency" \
+          > "gene_cluster_annotation_summary.tsv"
+    for(g=1;g<=gc_n;g++){
+        gc=gc_list[g]
+        for(s=1;s<=4;s++){
+            source=sources[s]
+            best_item[gc,source]="NA"
+            best_count[gc,source]=0
+            best_freq[gc,source]=0
+            split(item_list[gc,source], items, SUBSEP)
+            for(i in items){
+                item=items[i]
+                if(item==""){
+                    continue
+                }
+                key=gc SUBSEP source SUBSEP item
+                c=count[key]
+                f=c/total_gene[gc]
+                id_key=item SUBSEP "id"
+                func_key=item SUBSEP "function"
+                print gc,source,parsed[id_key],parsed[func_key],c,total_gene[gc],f \
+                      >> "gene_cluster_annotation_summary.tsv"
+                if(c > best_count[gc,source]){
+                    best_item[gc,source]=item
+                    best_count[gc,source]=c
+                    best_freq[gc,source]=f
+                }
+            }
+        }
+
+        print gc, \
+              parsed[best_item[gc,"KOfam"] SUBSEP "id"],parsed[best_item[gc,"KOfam"] SUBSEP "function"],best_count[gc,"KOfam"],best_freq[gc,"KOfam"], \
+              parsed[best_item[gc,"COG24_FUNCTION"] SUBSEP "id"],parsed[best_item[gc,"COG24_FUNCTION"] SUBSEP "function"],best_count[gc,"COG24_FUNCTION"],best_freq[gc,"COG24_FUNCTION"], \
+              parsed[best_item[gc,"Pfam"] SUBSEP "id"],parsed[best_item[gc,"Pfam"] SUBSEP "function"],best_count[gc,"Pfam"],best_freq[gc,"Pfam"], \
+              parsed[best_item[gc,"KEGG_BRITE"] SUBSEP "id"],parsed[best_item[gc,"KEGG_BRITE"] SUBSEP "function"],best_count[gc,"KEGG_BRITE"],best_freq[gc,"KEGG_BRITE"], \
+              total_gene[gc] \
+              >> "gene_cluster_best_annotation_by_source.tsv"
+    }
+}
+' gene_cluster_gene_annotations.tsv
+```
+### 3.2.6 把frequency文件和best_annotation文件合并 使得每个gene_cluster后都有lineage frequency和annotation
+```bash
+cd /root/1_AOM_GW/Pangenomics
+awk 'BEGIN{
+    FS=OFS="\t"
+}
+NR==FNR{
+    if(FNR==1){
+        ann_n=NF
+        for(i=2;i<=NF;i++){
+            ann_header[i]=$i
+        }
+        next
+    }
+    gc=$1
+       ann_text=""
+    for(i=2;i<=NF;i++){
+        if(i==2){
+            ann_text=$i
+        }
+        else{
+            ann_text=ann_text OFS $i
+        }
+    }
+    ann[gc]=ann_text
+    next
+}
+FNR==1{
+    printf "%s", $0
+    for(i=2;i<=ann_n;i++){
+        printf OFS ann_header[i]
+    }
+    printf "\n"
+    next
+}
+{
+    gc=$1
+    printf "%s", $0
+    if(gc in ann){
+        printf OFS ann[gc]
+    }
+    else{
+        for(i=2;i<=ann_n;i++){
+            printf OFS "NA"
+        }
+    }
+    printf "\n"
+}
+' \
+> /root/1_AOM_GW/Pangenomics/final_gene_cluster_function_frequency_matrix.tsvtrix.tsv \n_by_source.tsv \
+```
