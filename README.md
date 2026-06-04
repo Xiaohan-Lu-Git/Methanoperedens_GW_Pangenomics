@@ -1,4 +1,3 @@
-<img width="1580" height="961" alt="image" src="https://github.com/user-attachments/assets/c17f02d8-5f37-4749-85c9-f71e85474954" /># Methanoperedens_GW_Pangenomics
 ## 1.配置环境
 ```bash
 mamba create -y -n anvio -c conda-forge -c bioconda anvio-minimal #安装anvio
