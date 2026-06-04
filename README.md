@@ -1,4 +1,4 @@
-# Methanoperedens_GW_Pangenomics
+<img width="1580" height="961" alt="image" src="https://github.com/user-attachments/assets/c17f02d8-5f37-4749-85c9-f71e85474954" /># Methanoperedens_GW_Pangenomics
 ## 1.配置环境
 ```bash
 mamba create -y -n anvio -c conda-forge -c bioconda anvio-minimal #安装anvio
@@ -917,6 +917,181 @@ Low-prevalence non-enriched gene clusters were not emphasized in the main analys
 
 
 
+rm -f gene_cluster_classification/*.tsv
+awk 'BEGIN{
+    FS=OFS="\t"
+
+    lineage[1]="G1";  lineage[2]="G2";  lineage[3]="G3";  lineage[4]="G4";  lineage[5]="G5";
+    lineage[6]="G6";  lineage[7]="G7";  lineage[8]="G8";  lineage[9]="G9";  lineage[10]="G10";
+
+    size[1]=4;  size[2]=6;  size[3]=7;  size[4]=3;  size[5]=3;
+    size[6]=3;  size[7]=4;  size[8]=2;  size[9]=7;  size[10]=18;
+
+    high[1]=3; high[2]=5; high[3]=6; high[4]=2; high[5]=2;
+    high[6]=2; high[7]=3; high[8]=1; high[9]=6; high[10]=16;
+
+    total_genomes=57;
+    core_min_total=45;
+    accessory_min_total=28;
+
+    outdir="gene_cluster_classification";
+
+    all_file=outdir"/gene_cluster_classification_all.tsv";
+    core_file=outdir"/core_gene_clusters.tsv";
+    single_file=outdir"/single_lineage_enriched_gene_clusters.tsv";
+    multi_file=outdir"/multi_lineage_enriched_gene_clusters.tsv";
+    accessory_file=outdir"/accessory_gene_clusters.tsv";
+    low_file=outdir"/low_prevalence_non_enriched_gene_clusters.tsv";
+}
+function freq_to_count(freq,n,c){
+    if(freq=="" || freq=="NA" || freq=="NaN"){
+        return 0
+    }
+    c=int(freq*n+0.5)
+    if(c<0){c=0}
+    if(c>n){c=n}
+    return c
+}
+function get_outfile(category){
+    if(category=="core"){return core_file}
+    else if(category=="single_lineage_enriched"){return single_file}
+    else if(category=="multi_lineage_enriched"){return multi_file}
+    else if(category=="accessory"){return accessory_file}
+    else{return low_file}
+}
+NR==1{
+    extra_header=""
+
+    for(i=1;i<=10;i++){
+        extra_header=extra_header OFS lineage[i]"_count"
+    }
+
+    extra_header=extra_header \
+        OFS "category" \
+        OFS "enriched_lineages" \
+        OFS "number_of_enriched_lineages" \
+        OFS "total_present_genomes" \
+        OFS "total_frequency" \
+        OFS "number_of_present_lineages" \
+        OFS "present_lineages" \
+        OFS "number_of_high_presence_lineages" \
+        OFS "high_presence_lineages" \
+        OFS "outside_present_genomes" \
+        OFS "outside_total_genomes" \
+        OFS "outside_frequency"
+
+    header=$0 extra_header
+
+    print header > all_file
+    print header > core_file
+    print header > single_file
+    print header > multi_file
+    print header > accessory_file
+    print header > low_file
+
+    next
+}
+NR>1{
+    delete count
+    delete is_high
+
+    total_present=0
+    number_of_present_lineages=0
+    number_of_high_lineages=0
+
+    present_lineages_text=""
+    high_lineages_text=""
+    count_string=""
+
+    for(i=1;i<=10;i++){
+        freq_col=i+1
+        count[i]=freq_to_count($freq_col,size[i])
+        count_string=count_string OFS count[i]
+        total_present+=count[i]
+
+        if(count[i]>0){
+            number_of_present_lineages++
+            if(present_lineages_text!=""){
+                present_lineages_text=present_lineages_text ","
+            }
+            present_lineages_text=present_lineages_text lineage[i]
+        }
+
+        if(count[i]>=high[i]){
+            is_high[i]=1
+            number_of_high_lineages++
+            if(high_lineages_text!=""){
+                high_lineages_text=high_lineages_text ","
+            }
+            high_lineages_text=high_lineages_text lineage[i]
+        }
+        else{
+            is_high[i]=0
+        }
+    }
+
+    total_frequency=total_present/total_genomes
+
+    outside_present_genomes=0
+    outside_total_genomes=0
+
+    for(i=1;i<=10;i++){
+        if(is_high[i]==0){
+            outside_present_genomes+=count[i]
+            outside_total_genomes+=size[i]
+        }
+    }
+
+    if(outside_total_genomes>0){
+        outside_frequency=outside_present_genomes/outside_total_genomes
+    }
+    else{
+        outside_frequency=0
+    }
+
+    category="low_prevalence_non_enriched"
+    enriched_lineages_text=""
+    number_of_enriched_lineages=0
+
+    if(number_of_high_lineages>=8 && total_present>=core_min_total){
+        category="core"
+    }
+    else if(number_of_high_lineages==1 && outside_present_genomes<2 && outside_frequency<0.5){
+        category="single_lineage_enriched"
+        enriched_lineages_text=high_lineages_text
+        number_of_enriched_lineages=number_of_high_lineages
+    }
+    else if(number_of_high_lineages>=2 && number_of_high_lineages<=5 && outside_present_genomes<2 && outside_frequency<0.5){
+        category="multi_lineage_enriched"
+        enriched_lineages_text=high_lineages_text
+        number_of_enriched_lineages=number_of_high_lineages
+    }
+    else if(total_present>=accessory_min_total){
+        category="accessory"
+    }
+    else{
+        category="low_prevalence_non_enriched"
+    }
+
+    extra=count_string \
+        OFS category \
+        OFS enriched_lineages_text \
+        OFS number_of_enriched_lineages \
+        OFS total_present \
+        OFS total_frequency \
+        OFS number_of_present_lineages \
+        OFS present_lineages_text \
+        OFS number_of_high_lineages \
+        OFS high_lineages_text \
+        OFS outside_present_genomes \
+        OFS outside_total_genomes \
+        OFS outside_frequency
+
+    output_line=$0 extra
+
+    print output_line >> all_file
+    print output_line >> get_outfile(category)
+}' final_gene_cluster_function_frequency_matrix.tsv
 
 
 
