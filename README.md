@@ -832,3 +832,94 @@ FNR==1{
 ' \
 > /root/1_AOM_GW/Pangenomics/final_gene_cluster_function_frequency_matrix.tsvtrix.tsv \n_by_source.tsv \
 ```
+# 4 gene cluster分类
+## 4.1 Gene cluster classification
+Gene clusters were classified based on their presence frequencies across ten phylogenetic lineage groups. Because the number of genomes differed among lineages, lineage-aware high-presence thresholds were used instead of applying a uniform frequency cutoff to all lineages.
+The final classification focused on four biologically interpretable categories:
+1. `core`
+2. `single_lineage_enriched`
+3. `multi_lineage_enriched`
+4. `accessory`
+Gene clusters that did not meet any of these criteria, especially low-prevalence non-enriched clusters, were retained in the complete output table but were not used for the main functional interpretation.
+## Lineage-specific high-presence thresholds
+A gene cluster was considered highly present within a lineage if it reached the following lineage-specific threshold:
+| Lineage | Number of genomes | High-presence threshold | Minimum count |
+| ------- | ----------------: | ----------------------: | ------------: |
+| G1      |                 4 |                    ≥3/4 |            ≥3 |
+| G2      |                 6 |                    ≥5/6 |            ≥5 |
+| G3      |                 7 |                    ≥6/7 |            ≥6 |
+| G4      |                 3 |                     3/3 |             3 |
+| G5      |                 3 |                     3/3 |             3 |
+| G6      |                 3 |                     3/3 |             3 |
+| G7      |                 4 |                    ≥3/4 |            ≥3 |
+| G8      |                 2 |                     2/2 |             2 |
+| G9      |                 7 |                    ≥6/7 |            ≥6 |
+| G10     |                18 |                  ≥16/18 |           ≥16 |
+
+These thresholds allow limited gene absence in larger lineages, while requiring complete presence in small lineages to avoid over-interpreting sparse genome groups.
+## 4.2 Classification criteria
+### 4.2.1 Core gene clusters
+A gene cluster was classified as `core` if it satisfied both criteria:
+1. It reached the high-presence threshold in all ten lineages.
+2. It was present in at least 52 of 57 genomes.
+In other words, core gene clusters represent broadly conserved genes across the Methanoperedens pangenome.
+```text
+core:
+    high-presence in all 10 lineages
+    total presence ≥ 52/57 genomes
+```
+### 4.2.2 Single-lineage enriched gene clusters
+A gene cluster was classified as `single_lineage_enriched` if it satisfied all criteria:
+1. It reached the high-presence threshold in only one lineage.
+2. Outside the enriched lineage, it occurred in fewer than 2 genomes.
+3. Outside the enriched lineage, its total frequency was less than 50%.
+This category represents gene clusters that are highly conserved within one lineage but largely absent from all other lineages.
+```text
+single_lineage_enriched:
+    high-presence in exactly 1 lineage
+    outside enriched lineage: <2 genomes
+    outside enriched lineage: <50% frequency
+```
+### 4.2.3 Multi-lineage enriched gene clusters
+A gene cluster was classified as `multi_lineage_enriched` if it satisfied all criteria:
+1. It reached the high-presence threshold in 2 to 5 lineages.
+2. Outside the enriched lineages, it occurred in fewer than 2 genomes.
+3. Outside the enriched lineages, its total frequency was less than 50%.
+This category represents gene clusters shared by a subset of lineages, potentially reflecting common ecological or metabolic adaptations among those lineages.
+```text
+multi_lineage_enriched:
+    high-presence in 2–5 lineages
+    outside enriched lineages: <2 genomes
+    outside enriched lineages: <50% frequency
+```
+### 4.2.4 Accessory gene clusters
+A gene cluster was classified as `accessory` if it satisfied all criteria:
+1. It was not classified as `core`.
+2. It was not classified as `single_lineage_enriched`.
+3. It was not classified as `multi_lineage_enriched`.
+4. It was present in at least 28 of 57 genomes.
+This category represents broadly distributed but non-core gene clusters that may contribute to functional variation among lineages.
+```text
+accessory:
+    not core
+    not single_lineage_enriched
+    not multi_lineage_enriched
+    total presence ≥ 28/57 genomes
+```
+## Biological interpretation
+The classification was designed to prioritize gene clusters with potential ecological and evolutionary relevance.
+* `core` gene clusters represent conserved functions shared across Methanoperedens lineages.
+* `single_lineage_enriched` gene clusters may indicate lineage-specific adaptation.
+* `multi_lineage_enriched` gene clusters may indicate shared adaptive strategies among subsets of lineages.
+* `accessory` gene clusters represent broadly distributed but variable functions that are not strictly conserved across all lineages.
+Low-prevalence non-enriched gene clusters were not emphasized in the main analysis, as they may reflect genome incompleteness, assembly-specific genes, fragmented genes, or low-confidence accessory variation.
+
+
+
+
+
+
+
+
+
+
