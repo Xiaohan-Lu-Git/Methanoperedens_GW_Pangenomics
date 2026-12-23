@@ -1,10 +1,26 @@
-# Reproducible comparative pangenomics workflow for *Methanoperedens*
+# Groundwater AOM · *Methanoperedens* pangenomics
+
+This workflow compares gene clusters across 57 *Methanoperedens* genomes from ten lineages (G1–G10). For each gene cluster, it calculates the fraction of genomes in each lineage that carry the cluster. These values underlie **Figure 3A, B, D and E** and **Table S5** in our study of anaerobic oxidation of methane (AOM) in groundwater.
+
+**Manuscript**  
+Xiaohan Lu, Shengjie Xu, Shengjie Li, Marc Strous, and Muhe Diao. Groundwater *Methanoperedens* Conserve Methane-Oxidizing Metabolism but Differ in Predicted Multiheme Cytochrome Repertoires.
 
 ## Overview
 
-This document describes the reproducible workflow used to construct and interrogate a lineage-aware *Methanoperedens* pangenome with anvi'o. The analysis integrates genome quality assessment, phylogenetic lineage assignment, anvi'o gene clustering, multiple functional annotation sources, genome-level gene-cluster presence/absence, lineage-level prevalence, and an operational classification of gene clusters into core, lineage-enriched, accessory, and low-prevalence categories.
+We assigned genomes to lineages using the [marker-gene phylogeny](https://github.com/Xiaohan-Lu-Git/Methanoperedens_GW_Phylogenetic-Tree) in Figure 2A. We used **anvi'o v9** to cluster proteins and annotate genes, then counted each cluster once per genome and classified it by its distribution across lineages.
 
-The workflow was designed around 57 high-quality genomes assigned to ten phylogenetic lineage groups (G1–G10). The final lineage composition was:
+| Study material | Role in the analysis |
+| --- | --- |
+| [Ruff et al. (2023)](https://doi.org/10.1038/s41467-023-38523-4) · NCBI BioProject [PRJNA700657](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA700657/) | Source of the groundwater metagenomes and genome bins. Three of the six groundwater metagenome-assembled genomes (MAGs) in the phylogeny passed the quality thresholds for this comparison. |
+| Tables S3 and S4 | Quality and annotation of the groundwater MAGs (S3) and metadata for the reference genomes in the phylogeny (S4). |
+| Figure 3A, B, D and E · Table S5 | The heat maps show lineage frequencies on a scale from 0 to 1. The pathway diagrams draw on MAG annotations in Table S3. |
+| Figure 3C, Figure 4 and Table S6 | A separate screen for candidate multiheme cytochromes used the same 57 genomes with unfiltered assemblies. The 2.5 kb contig cutoff below applies to the pangenome. |
+
+The study also used archaeal 16S rRNA gene amplicons from [PRJNA861683](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA861683/) and [PRJNA700657](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA700657/) to assess occurrence and relative abundance (Figure 1). The pangenome workflow starts from genome assemblies.
+
+### Genomes by lineage
+
+We retained genomes with CheckM2 completeness ≥90% and contamination ≤10% and excluded outgroups and genomes without a G1–G10 assignment. The three retained groundwater MAGs are listed in [section 4](#4-phylogenetic-lineage-assignment).
 
 | Lineage | Number of genomes |
 |---|---:|
@@ -50,7 +66,7 @@ The workflow was designed around 57 high-quality genomes assigned to ten phyloge
 
 ## 1. Software environment
 
-The analysis requires anvi'o, HMMER, DIAMOND, MCL, MUSCLE, SQLite, and CheckM2. Exact software and database versions should be recorded with the analysis outputs to support reproducibility.
+The study used anvi'o v9 with HMMER, DIAMOND, MCL, MUSCLE, SQLite and CheckM2. The installation example below leaves the anvi'o version unpinned. Check the installed version before comparing results with the study.
 
 ```bash
 mamba create -y -n anvio -c conda-forge -c bioconda anvio-minimal
@@ -167,12 +183,13 @@ ${BASE}/genomes/checkm2_results_for_all_genomes/quality_report.tsv \
 
 ## 4. Phylogenetic lineage assignment
 
-Phylogenetic lineage groups (G1–G10) were defined independently from the pangenome using the GTDB-Tk/marker-gene phylogeny. The lineage assignment table should be maintained as a two-column tab-delimited file:
+The [phylogeny workflow](https://github.com/Xiaohan-Lu-Git/Methanoperedens_GW_Phylogenetic-Tree) uses 53 archaeal markers to infer the tree in Figure 2A. Assign lineages from that tree before clustering genes. Prepare `phylo_lineage_group.tsv` as a two-column, tab-delimited file with a header. Include every genome being evaluated and use the identifiers in the CheckM2 report. This excerpt shows three rows from the study.
 
 ```text
 genome	lineage
-GCA_XXXXXXXXX	G1
-...
+C19_concoct.bin.1	G5
+E14_concoct.bin.71	G6
+E6_concoct.bin.74_sub	G8
 ```
 
 Save this table as:
@@ -305,7 +322,7 @@ The expected counts are `4, 6, 7, 3, 3, 3, 4, 2, 7, 18` for G1–G10, respective
 
 Anvi'o requires simple FASTA deflines. Genome FASTA files were therefore reformatted with `anvi-script-reformat-fasta`. Contigs shorter than 2.5 kb were excluded from the pangenomic analysis, and the original-to-reformatted contig identifiers were retained for traceability.
 
-To prevent hidden differences in genome-name sanitization between anvi'o versions, the revised workflow explicitly records both the original genome identifier and an anvi'o-safe genome identifier.
+The mapping table pairs each original genome identifier with the name used by anvi'o so that lineage assignments can be matched to the correct genome.
 
 ```bash
 conda activate anvio
@@ -383,7 +400,7 @@ for db in ${PAN}/all_genomes_dbs/*.db; do
 done
 ```
 
-> **Version note.** Current anvi'o documentation uses `anvi-run-kegg-kofams` for KOfam annotation. If the original analysis was executed with an older anvi'o release under a differently named KEGG command, the exact anvi'o version and command used in the final analysis should be reported. The resulting annotation source expected downstream is `KOfam`.
+The annotation summary in [section 12](#12-summarize-gene-cluster-annotations-by-source) uses the source labels `KOfam`, `COG24_FUNCTION`, `Pfam` and `KEGG_BRITE`. Check that the annotation export uses these labels.
 
 ---
 
@@ -460,8 +477,6 @@ anvi-display-pan \
     -g ${PAN}/methanoperedens_anvio_pangenomics-GENOMES.db \
     -p ${PAN}/anvio_final_output/methanoperedens_anvio_pangenomics-PAN.db
 ```
-
-> The original working notes contained two different PAN database names. The revised workflow uses a single project name and the corresponding `methanoperedens_anvio_pangenomics-PAN.db` path consistently.
 
 ---
 

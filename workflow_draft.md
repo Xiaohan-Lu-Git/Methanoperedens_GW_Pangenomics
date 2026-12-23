@@ -1,3 +1,7 @@
+# 泛基因组分析工作笔记
+
+> 本文件保留了分析过程中的草稿和部分示例。复现研究请使用 [README 中的完整流程](README.md)，尤其是[谱系分组表的格式要求](README.md#4-phylogenetic-lineage-assignment)和[基因簇分类标准](README.md#14-lineage-aware-gene-cluster-classification)。下方第 2.6 节的谱系列表不完整，不能直接作为最终输入文件。
+
 ## 1.配置环境
 ```bash
 mamba create -y -n anvio -c conda-forge -c bioconda anvio-minimal #安装anvio
@@ -833,40 +837,35 @@ FNR==1{
 ```
 # 4 gene cluster分类
 ## 4.1 Gene cluster classification
-Gene clusters were classified based on their presence frequencies across ten phylogenetic lineage groups. Because the number of genomes differed among lineages, lineage-aware high-presence thresholds were used instead of applying a uniform frequency cutoff to all lineages.
-The final classification focused on four biologically interpretable categories:
-1. `core`
-2. `single_lineage_enriched`
-3. `multi_lineage_enriched`
-4. `accessory`
-Gene clusters that did not meet any of these criteria, especially low-prevalence non-enriched clusters, were retained in the complete output table but were not used for the main functional interpretation.
-## Lineage-specific high-presence thresholds
-A gene cluster was considered highly present within a lineage if it reached the following lineage-specific threshold:
-| Lineage | Number of genomes | High-presence threshold | Minimum count |
-| ------- | ----------------: | ----------------------: | ------------: |
-| G1      |                 4 |                    ≥3/4 |            ≥3 |
-| G2      |                 6 |                    ≥5/6 |            ≥5 |
-| G3      |                 7 |                    ≥6/7 |            ≥6 |
-| G4      |                 3 |                     3/3 |             3 |
-| G5      |                 3 |                     3/3 |             3 |
-| G6      |                 3 |                     3/3 |             3 |
-| G7      |                 4 |                    ≥3/4 |            ≥3 |
-| G8      |                 2 |                     2/2 |             2 |
-| G9      |                 7 |                    ≥6/7 |            ≥6 |
-| G10     |                18 |                  ≥16/18 |           ≥16 |
 
-These thresholds allow limited gene absence in larger lineages, while requiring complete presence in small lineages to avoid over-interpreting sparse genome groups.
+We counted each gene cluster once per genome. The classification uses the number of genomes carrying a cluster in each lineage. Clusters that fall outside the core, lineage-enriched and accessory categories remain in the full results as `low_prevalence_non_enriched`.
+
+### Lineage-specific high-presence thresholds
+
+A cluster reaches the high-presence threshold in a lineage when its genome count meets or exceeds the minimum in the last column.
+
+| Lineage | Number of genomes | Minimum count |
+| --- | ---: | ---: |
+| G1 | 4 | 3 |
+| G2 | 6 | 5 |
+| G3 | 7 | 6 |
+| G4 | 3 | 2 |
+| G5 | 3 | 2 |
+| G6 | 3 | 2 |
+| G7 | 4 | 3 |
+| G8 | 2 | 1 |
+| G9 | 7 | 6 |
+| G10 | 18 | 16 |
+
 ## 4.2 Classification criteria
+
 ### 4.2.1 Core gene clusters
-A gene cluster was classified as `core` if it satisfied both criteria:
-1. It reached the high-presence threshold in all ten lineages.
-2. It was present in at least 52 of 57 genomes.
-In other words, core gene clusters represent broadly conserved genes across the Methanoperedens pangenome.
-```text
-core:
-    high-presence in all 10 lineages
-    total presence ≥ 52/57 genomes
-```
+
+A `core` gene cluster must meet both conditions.
+
+1. It reaches the high-presence threshold in **at least 8 of 10 lineages**.
+2. It occurs in **at least 45 of 57 genomes** overall.
+
 ### 4.2.2 Single-lineage enriched gene clusters
 A gene cluster was classified as `single_lineage_enriched` if it satisfied all criteria:
 1. It reached the high-presence threshold in only one lineage.
@@ -913,9 +912,11 @@ The classification was designed to prioritize gene clusters with potential ecolo
 * `accessory` gene clusters represent broadly distributed but variable functions that are not strictly conserved across all lineages.
 Low-prevalence non-enriched gene clusters were not emphasized in the main analysis, as they may reflect genome incompleteness, assembly-specific genes, fragmented genes, or low-confidence accessory variation.
 
+## 4.3 Classification script from the working notes
 
+The script below uses the original frequency matrix. For classification based on exact counts, use [section 14.3 of the README](README.md#143-classification-using-exact-genome-counts).
 
-
+```bash
 rm -f gene_cluster_classification/*.tsv
 awk 'BEGIN{
     FS=OFS="\t"
@@ -1091,9 +1092,4 @@ NR>1{
     print output_line >> all_file
     print output_line >> get_outfile(category)
 }' final_gene_cluster_function_frequency_matrix.tsv
-
-
-
-
-
-
+```
